@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Number Reading Practice</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        .number-display {
+            font-size: 120px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        .pulse {
+            animation: pulse 0.5s;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .rainbow-text {
+            background: linear-gradient(45deg, #ff0000, #ff7300, #fffb00, #48ff00, #00ffd5, #002bff, #7a00ff, #ff00c8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: rainbow 5s ease infinite;
+            background-size: 400% 400%;
+        }
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
+</head>
+<body class="bg-blue-100 min-h-screen flex items-center justify-center">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-2xl mx-auto text-center bg-white rounded-3xl shadow-xl p-8">
+            <h1 class="text-4xl font-bold mb-8 rainbow-text">Let's Read Numbers!</h1>
+            
+            <div class="mb-8">
+                <div id="numberDisplay" class="number-display font-bold mb-6 rainbow-text">
+                    ?
+                </div>
+                
+                <p class="text-2xl mb-4 text-gray-700">Can you say this number?</p>
+                
+                <button id="startListening" class="bg-green-500 hover:bg-green-600 text-white text-xl font-bold py-4 px-8 rounded-full transition duration-200 mb-4 shadow-lg">
+                    <span id="buttonText">👄 Start Speaking</span>
+                </button>
+
+                <div id="result" class="hidden text-xl mb-4 p-4 rounded-lg"></div>
+                
+                <div class="score-container mb-6">
+                    <p class="text-2xl">Stars: <span id="score" class="font-bold">{{ score }}</span> ⭐</p>
+                </div>
+            </div>
+
+            <button id="newNumber" class="bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-3 px-6 rounded-full transition duration-200 shadow-lg">
+                🎲 New Number
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let recognition;
+        let currentNumber;
+
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                const guess = parseInt(transcript);
+                
+                if (isNaN(guess)) {
+                    showResult('Try saying the number again! 🎯', false);
+                    return;
+                }
+
+                checkGuess(guess);
+            };
+
+            recognition.onend = function() {
+                const button = document.getElementById('startListening');
+                button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                button.classList.add('bg-green-500', 'hover:bg-green-600');
+                document.getElementById('buttonText').textContent = '👄 Start Speaking';
+            };
+        }
+
+        function startListening() {
+            if (recognition) {
+                recognition.start();
+                const button = document.getElementById('startListening');
+                button.classList.remove('bg-green-500', 'hover:bg-green-600');
+                button.classList.add('bg-red-500', 'hover:bg-red-600');
+                document.getElementById('buttonText').textContent = '🎤 Listening...';
+            }
+        }
+
+        function showResult(message, isSuccess) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.classList.remove('hidden', 'bg-green-100', 'bg-red-100', 'text-green-700', 'text-red-700');
+            resultDiv.classList.add(
+                isSuccess ? 'bg-green-100' : 'bg-red-100',
+                isSuccess ? 'text-green-700' : 'text-red-700'
+            );
+            
+            if (isSuccess) {
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+                document.getElementById('numberDisplay').classList.add('pulse');
+                setTimeout(() => {
+                    document.getElementById('numberDisplay').classList.remove('pulse');
+                }, 500);
+            }
+        }
+
+        async function checkGuess(guess) {
+            const response = await fetch(`/check/${guess}`);
+            const data = await response.json();
+            
+            if (data.correct) {
+                showResult('Great job! You said it correctly! 🌟', true);
+                document.getElementById('score').textContent = data.score;
+            } else {
+                showResult('Try again! You can do it! 🎯', false);
+            }
+        }
+
+        async function newGame() {
+            const response = await fetch('/new-number');
+            const data = await response.json();
+            currentNumber = data.number;
+            
+            const display = document.getElementById('numberDisplay');
+            display.textContent = currentNumber;
+            
+            document.getElementById('result').classList.add('hidden');
+        }
+
+        document.getElementById('startListening').addEventListener('click', startListening);
+        document.getElementById('newNumber').addEventListener('click', newGame);
+
+        // Start a new game when the page loads
+        newGame();
+    </script>
+</body>
+</html> 
